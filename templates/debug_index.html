@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Debug Drowsiness Detection</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #333;
+            color: white;
+            margin: 20px;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        .video-container {
+            background: white;
+            border: 2px solid #666;
+            padding: 10px;
+            margin: 20px 0;
+        }
+        #video-feed {
+            width: 100%;
+            max-width: 640px;
+            border: 2px solid red;
+        }
+        .debug-info {
+            background: #444;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 5px;
+        }
+        .btn {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔍 Debug Drowsiness Detection</h1>
+        
+        <div class="debug-info">
+            <h3>Debug Information:</h3>
+            <div id="debug-status">Loading...</div>
+            <div id="image-info">Image info will appear here</div>
+        </div>
+        
+        <div class="video-container">
+            <h3>Video Feed:</h3>
+            <img src="{{ url_for('video_feed') }}" alt="Video Feed" id="video-feed" 
+                 onload="imageLoaded()" onerror="imageError()">
+        </div>
+        
+        <div>
+            <button class="btn" onclick="testDirectImage()">Test Direct Image</button>
+            <button class="btn" onclick="checkStatus()">Check Status</button>
+            <button class="btn" onclick="reloadImage()">Reload Image</button>
+        </div>
+        
+        <div class="debug-info">
+            <h3>Console Logs:</h3>
+            <div id="console-logs"></div>
+        </div>
+    </div>
+
+    <script>
+        function log(message) {
+            console.log(message);
+            const logs = document.getElementById('console-logs');
+            logs.innerHTML += '<div>' + new Date().toLocaleTimeString() + ': ' + message + '</div>';
+        }
+        
+        function imageLoaded() {
+            log('✅ Image loaded successfully');
+            const img = document.getElementById('video-feed');
+            document.getElementById('image-info').innerHTML = 
+                `Size: ${img.naturalWidth}x${img.naturalHeight}, Complete: ${img.complete}`;
+        }
+        
+        function imageError() {
+            log('❌ Image failed to load');
+            document.getElementById('image-info').innerHTML = 'Image failed to load';
+        }
+        
+        function testDirectImage() {
+            log('Testing direct image access...');
+            const img = new Image();
+            img.onload = function() {
+                log('✅ Direct image test successful');
+            };
+            img.onerror = function() {
+                log('❌ Direct image test failed');
+            };
+            img.src = '/video_feed?' + new Date().getTime();
+        }
+        
+        function checkStatus() {
+            log('Checking application status...');
+            fetch('/status')
+                .then(response => response.json())
+                .then(data => {
+                    log('✅ Status: ' + JSON.stringify(data));
+                    document.getElementById('debug-status').innerHTML = 
+                        `Drowsy: ${data.drowsy}, Eyes: ${data.eye_count}`;
+                })
+                .catch(error => {
+                    log('❌ Status check failed: ' + error);
+                });
+        }
+        
+        function reloadImage() {
+            log('Reloading image...');
+            const img = document.getElementById('video-feed');
+            img.src = '/video_feed?' + new Date().getTime();
+        }
+        
+        // Initial checks
+        window.onload = function() {
+            log('🚀 Page loaded');
+            checkStatus();
+            
+            // Check if image is already loaded
+            const img = document.getElementById('video-feed');
+            if (img.complete && img.naturalWidth > 0) {
+                imageLoaded();
+            }
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simple Drowsiness Detection</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            margin: 0;
+            padding: 20px;
+            color: white;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .main-content {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 20px;
+        }
+        .video-container {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+        #video-feed {
+            width: 100%;
+            border-radius: 10px;
+        }
+        .controls {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            color: #333;
+        }
+        .btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+            font-size: 16px;
+        }
+        .btn:hover {
+            background: #5a67d8;
+        }
+        .status {
+            margin: 20px 0;
+            padding: 15px;
+            border-radius: 5px;
+            font-weight: bold;
+        }
+        .awake {
+            background: #d4edda;
+            color: #155724;
+        }
+        .drowsy {
+            background: #f8d7da;
+            color: #721c24;
+            animation: pulse 1s infinite;
+        }
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.7; }
+            100% { opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚗 Simple Drowsiness Detection System</h1>
+            <p>AI-powered driver safety monitoring</p>
+        </div>
+
+        <div class="main-content">
+            <div class="video-container">
+                <img src="{{ url_for('video_feed') }}" alt="Video Feed" id="video-feed">
+            </div>
+
+            <div class="controls">
+                <h3>Controls</h3>
+                <button class="btn" onclick="testAlert()">🔊 Test Alert</button>
+                <button class="btn" onclick="toggleCamera()">📹 Toggle Camera</button>
+                
+                <div id="status" class="status awake">
+                    <div id="status-text">System Ready</div>
+                    <div id="eye-count">Eyes detected: 0</div>
+                </div>
+
+                <h3>How it works:</h3>
+                <ul>
+                    <li>Detects your face using computer vision</li>
+                    <li>Monitors eye detection</li>
+                    <li>Alerts when eyes are not detected</li>
+                    <li>Uses system sounds for alerts</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let isRunning = false;
+        let statusInterval;
+
+        function testAlert() {
+            fetch('/test_alert')
+                .then(response => response.json())
+                .then(data => {
+                    alert('Test alert played!');
+                });
+        }
+
+        function toggleCamera() {
+            if (isRunning) {
+                stopMonitoring();
+            } else {
+                startMonitoring();
+            }
+        }
+
+        function startMonitoring() {
+            isRunning = true;
+            statusInterval = setInterval(updateStatus, 1000);
+            document.getElementById('status-text').textContent = 'Monitoring...';
+        }
+
+        function stopMonitoring() {
+            isRunning = false;
+            if (statusInterval) {
+                clearInterval(statusInterval);
+            }
+            document.getElementById('status-text').textContent = 'Stopped';
+        }
+
+        function updateStatus() {
+            if (!isRunning) return;
+
+            fetch('/status')
+                .then(response => response.json())
+                .then(data => {
+                    const statusDiv = document.getElementById('status');
+                    const statusText = document.getElementById('status-text');
+                    const eyeCount = document.getElementById('eye-count');
+
+                    if (data.drowsy) {
+                        statusDiv.className = 'status drowsy';
+                        statusText.textContent = 'DROWSY! ALERT!';
+                    } else {
+                        statusDiv.className = 'status awake';
+                        statusText.textContent = 'AWAKE';
+                    }
+
+                    eyeCount.textContent = `Eyes detected: ${data.eye_count}`;
+                });
+        }
+
+        // Auto-start monitoring
+        window.onload = function() {
+            startMonitoring();
+        };
+    </script>
+</body>
+</html>
+

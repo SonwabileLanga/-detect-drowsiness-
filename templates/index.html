@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Drowsiness Detection System</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1><i class="fas fa-car"></i> Drowsiness Detection System</h1>
+            <p>AI-powered driver safety monitoring</p>
+        </header>
+
+        <div class="main-content">
+            <div class="video-container">
+                <div class="video-wrapper">
+                    <img src="{{ url_for('video_feed') }}" alt="Video Feed" id="video-feed">
+                    <div class="video-overlay">
+                        <div class="status-indicator" id="status-indicator">
+                            <i class="fas fa-eye"></i>
+                            <span id="status-text">Initializing...</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="controls-panel">
+                <div class="control-group">
+                    <h3><i class="fas fa-cog"></i> System Controls</h3>
+                    <div class="button-group">
+                        <button id="test-alert-btn" class="btn btn-warning">
+                            <i class="fas fa-volume-up"></i> Test Alert
+                        </button>
+                        <button id="toggle-camera-btn" class="btn btn-primary">
+                            <i class="fas fa-video"></i> Start Camera
+                        </button>
+                    </div>
+                </div>
+
+                <div class="metrics-panel">
+                    <h3><i class="fas fa-chart-line"></i> Detection Metrics</h3>
+                    <div class="metric-item">
+                        <label>Eye Aspect Ratio:</label>
+                        <span id="eye-ratio">0.00</span>
+                        <div class="progress-bar">
+                            <div class="progress-fill" id="eye-progress"></div>
+                        </div>
+                    </div>
+                    <div class="metric-item">
+                        <label>Mouth Aspect Ratio:</label>
+                        <span id="mouth-ratio">0.00</span>
+                        <div class="progress-bar">
+                            <div class="progress-fill" id="mouth-progress"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="alerts-panel">
+                    <h3><i class="fas fa-exclamation-triangle"></i> Alert Status</h3>
+                    <div class="alert-item" id="alert-status">
+                        <i class="fas fa-shield-alt"></i>
+                        <span>System Ready</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="info-panel">
+            <div class="info-section">
+                <h4><i class="fas fa-info-circle"></i> How it Works</h4>
+                <ul>
+                    <li>Monitors eye closure using facial landmark detection</li>
+                    <li>Detects yawning through mouth aspect ratio analysis</li>
+                    <li>Triggers audio alerts when drowsiness is detected</li>
+                    <li>Uses computer vision and machine learning algorithms</li>
+                </ul>
+            </div>
+            
+            <div class="info-section">
+                <h4><i class="fas fa-exclamation-triangle"></i> Safety Tips</h4>
+                <ul>
+                    <li>Ensure good lighting for accurate detection</li>
+                    <li>Position yourself directly in front of the camera</li>
+                    <li>Take breaks every 2 hours during long drives</li>
+                    <li>Never rely solely on this system for safety</li>
+                </ul>
+            </div>
+        </div>
+
+        <footer class="footer">
+            <p>&copy; 2024 Drowsiness Detection System. Drive safely!</p>
+        </footer>
+    </div>
+
+    <script>
+        let isCameraRunning = false;
+        let statusUpdateInterval;
+
+        // DOM elements
+        const videoFeed = document.getElementById('video-feed');
+        const statusIndicator = document.getElementById('status-indicator');
+        const statusText = document.getElementById('status-text');
+        const eyeRatio = document.getElementById('eye-ratio');
+        const mouthRatio = document.getElementById('mouth-ratio');
+        const eyeProgress = document.getElementById('eye-progress');
+        const mouthProgress = document.getElementById('mouth-progress');
+        const alertStatus = document.getElementById('alert-status');
+        const testAlertBtn = document.getElementById('test-alert-btn');
+        const toggleCameraBtn = document.getElementById('toggle-camera-btn');
+
+        // Test alert functionality
+        testAlertBtn.addEventListener('click', async () => {
+            try {
+                const response = await fetch('/test_alert');
+                const data = await response.json();
+                showAlert('Test alert played!', 'success');
+            } catch (error) {
+                showAlert('Failed to play test alert', 'error');
+            }
+        });
+
+        // Toggle camera functionality
+        toggleCameraBtn.addEventListener('click', () => {
+            if (isCameraRunning) {
+                stopCamera();
+            } else {
+                startCamera();
+            }
+        });
+
+        function startCamera() {
+            isCameraRunning = true;
+            toggleCameraBtn.innerHTML = '<i class="fas fa-video-slash"></i> Stop Camera';
+            toggleCameraBtn.classList.remove('btn-primary');
+            toggleCameraBtn.classList.add('btn-danger');
+            startStatusUpdates();
+            showAlert('Camera started', 'success');
+        }
+
+        function stopCamera() {
+            isCameraRunning = false;
+            toggleCameraBtn.innerHTML = '<i class="fas fa-video"></i> Start Camera';
+            toggleCameraBtn.classList.remove('btn-danger');
+            toggleCameraBtn.classList.add('btn-primary');
+            stopStatusUpdates();
+            showAlert('Camera stopped', 'info');
+        }
+
+        function startStatusUpdates() {
+            statusUpdateInterval = setInterval(updateStatus, 1000);
+        }
+
+        function stopStatusUpdates() {
+            if (statusUpdateInterval) {
+                clearInterval(statusUpdateInterval);
+            }
+        }
+
+        async function updateStatus() {
+            if (!isCameraRunning) return;
+
+            try {
+                const response = await fetch('/status');
+                const data = await response.json();
+                
+                // Update metrics
+                eyeRatio.textContent = data.eye_ratio.toFixed(2);
+                mouthRatio.textContent = data.mouth_ratio.toFixed(2);
+                
+                // Update progress bars
+                const eyeProgressPercent = Math.min((data.eye_ratio / 0.5) * 100, 100);
+                const mouthProgressPercent = Math.min((data.mouth_ratio / 1.0) * 100, 100);
+                
+                eyeProgress.style.width = eyeProgressPercent + '%';
+                mouthProgress.style.width = mouthProgressPercent + '%';
+                
+                // Update status
+                if (data.drowsy) {
+                    statusIndicator.className = 'status-indicator drowsy';
+                    statusText.textContent = 'DROWSY! ALERT!';
+                    alertStatus.innerHTML = '<i class="fas fa-exclamation-triangle"></i><span>Drowsiness Detected!</span>';
+                    alertStatus.className = 'alert-item alert-warning';
+                } else {
+                    statusIndicator.className = 'status-indicator awake';
+                    statusText.textContent = 'AWAKE';
+                    alertStatus.innerHTML = '<i class="fas fa-shield-alt"></i><span>All Clear</span>';
+                    alertStatus.className = 'alert-item alert-success';
+                }
+            } catch (error) {
+                console.error('Error updating status:', error);
+            }
+        }
+
+        function showAlert(message, type) {
+            // Create alert element
+            const alert = document.createElement('div');
+            alert.className = `alert alert-${type}`;
+            alert.innerHTML = `<i class="fas fa-info-circle"></i> ${message}`;
+            
+            // Add to page
+            document.body.appendChild(alert);
+            
+            // Remove after 3 seconds
+            setTimeout(() => {
+                alert.remove();
+            }, 3000);
+        }
+
+        // Initialize the application
+        document.addEventListener('DOMContentLoaded', () => {
+            showAlert('Drowsiness Detection System Ready', 'success');
+        });
+    </script>
+</body>
+</html>
