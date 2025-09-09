@@ -1,4 +1,4 @@
-from flask import Flask, render_template, Response, jsonify
+from flask import Flask, render_template, Response, jsonify, request
 import cv2
 import dlib
 import numpy as np
@@ -7,11 +7,41 @@ import time
 import pygame
 import os
 from drowsiness_detector import DrowsinessDetector
+from ariadne import QueryType, make_executable_schema, graphql_sync
+from ariadne.constants import PLAYGROUND_HTML
 
 app = Flask(__name__)
 
 # Initialize drowsiness detector
 detector = DrowsinessDetector()
+
+# ---------------------- GraphQL schema (Ariadne) ----------------------
+type_defs = """
+type Status {
+    drowsy: Boolean!
+    eyeRatio: Float!
+    mouthRatio: Float!
+}
+
+type Query {
+    status: Status!
+}
+"""
+
+query = QueryType()
+
+@query.field("status")
+def resolve_status(_, info):
+    global camera
+    if camera is None:
+        init_camera()
+    success, frame = camera.read()
+    if not success:
+        return {"drowsy": False, "eyeRatio": 0.0, "mouthRatio": 0.0}
+    drowsy, eye_ratio, mouth_ratio = detector.detect_drowsiness(frame)
+    return {"drowsy": drowsy, "eyeRatio": float(eye_ratio), "mouthRatio": float(mouth_ratio)}
+
+schema = make_executable_schema(type_defs, query)
 
 # Global variables for camera and alert
 camera = None
@@ -129,6 +159,23 @@ def test_alert():
     """Test alert sound"""
     play_alert()
     return jsonify({'status': 'Alert played'})
+
+# ---------------------- GraphQL Routes ----------------------
+@app.route('/graphql', methods=['GET'])
+def graphql_playground():
+    return PLAYGROUND_HTML, 200
+
+@app.route('/graphql', methods=['POST'])
+def graphql_server():
+    data = request.get_json()
+    success, result = graphql_sync(
+        schema,
+        data,
+        context_value={'request': request},
+        debug=app.debug
+    )
+    status_code = 200 if success else 400
+    return jsonify(result), status_code
 
 if __name__ == '__main__':
     # Initialize pygame mixer for audio
